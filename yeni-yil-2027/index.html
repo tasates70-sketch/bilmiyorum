@@ -69,7 +69,7 @@ gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.enable(gl.BLEND);gl.blendFun
 class Cloud{
  constructor(){this.data=[]}
  pt(p,n,c,s=.035,k=0,b=-1){this.data.push(...p,...n,...c,s,k,b,rand())}
- gpu(){let v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.data),gl.STATIC_DRAW);for(let [i,size,off] of [[0,3,0],[1,3,3],[2,3,6],[3,4,9]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,13*4,off*4)}gl.bindVertexArray(null);return {vao:v,count:this.data.length/13}}
+ gpu(){let v=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(this.data),gl.STATIC_DRAW);for(let [i,size,off] of [[0,3,0],[1,3,3],[2,3,6],[3,4,9]]){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,size,gl.FLOAT,false,13*4,off*4)}gl.bindVertexArray(null);const count=this.data.length/13;this.data=[];return {vao:v,count}}
 }
 function draw(g,m=ID,s=1,a=100,opacity=1){if(opacity<.005)return;gl.uniformMatrix4fv(U.M,false,m);gl.uniform1f(U.scale,s);gl.uniform1f(U.age,a);gl.uniform1f(U.opacity,opacity);gl.bindVertexArray(g.vao);gl.drawArrays(gl.POINTS,0,g.count)}
 const ID=model();
@@ -84,6 +84,53 @@ function leaf(g,o,dir,len,wide,c,count,b=-1){
 }
 
 // A rose is composed of curved, overlapping petals sampled in three dimensions.
+
+const MVS='#version 300 es\n'+
+'precision highp float;layout(location=0)in vec3 p;layout(location=1)in vec3 n;layout(location=2)in vec3 c;uniform mat4 VP,M;out vec3 N,P,C;void main(){vec4 w=M*vec4(p,1.);gl_Position=VP*w;N=normalize(mat3(M)*n);P=w.xyz;C=c;}';
+const MFS='#version 300 es\n'+
+'precision highp float;in vec3 N,P,C;uniform float opacity;out vec4 frag;void main(){vec3 n=normalize(N);if(n.z<-.2)n=-n;vec3 l=normalize(vec3(-.6,.8,1.));vec3 v=normalize(vec3(0.,.1,1.));float d=max(0.,dot(n,l));float r=pow(1.-abs(dot(n,v)),2.5);float spec=pow(max(0.,dot(n,normalize(l+v))),16.);vec3 col=C*(.32+.78*d+.16*r)+vec3(1.,.62,.50)*spec*.075;frag=vec4(clamp(col,0.,1.),opacity);}';
+const mp=gl.createProgram();
+gl.attachShader(mp,shader(gl.VERTEX_SHADER,MVS));gl.attachShader(mp,shader(gl.FRAGMENT_SHADER,MFS));gl.linkProgram(mp);
+if(!gl.getProgramParameter(mp,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(mp));
+const MU={};for(let n of ['VP','M','opacity'])MU[n]=gl.getUniformLocation(mp,n);
+function surfaceGpu(data){
+ const vao=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(data),gl.STATIC_DRAW);
+ for(let i=0;i<3;i++){gl.enableVertexAttribArray(i);gl.vertexAttribPointer(i,3,gl.FLOAT,false,36,12*i)}
+ gl.bindVertexArray(null);return {vao,count:data.length/9}
+}
+function drawSurface(g,m,opacity){
+ gl.useProgram(mp);gl.uniformMatrix4fv(MU.VP,false,vp);gl.uniformMatrix4fv(MU.M,false,m);gl.uniform1f(MU.opacity,opacity);gl.bindVertexArray(g.vao);gl.drawArrays(gl.TRIANGLES,0,g.count);gl.useProgram(pr)
+}
+function roseSurface(ax,r,col){
+ const b=basis(ax),mesh=[],phase=range(0,TAU),stages=[[3,.015,.30,.73,1.02],[5,.095,.48,.49,.96],[6,.215,.68,.28,.80],[8,.28,.87,.105,.66],[10,.34,1.03,-.025,.50]];
+ for(let i=0;i<stages.length;i++){
+  const [count,inner,outer,z0,z1]=stages[i];
+  for(let j=0;j<count;j++){
+   const th=phase+i*2.399+j*TAU/count,edge=range(.92,1.09),shade=range(.90,1.08),curl=range(-.13,.13);
+   const petal=(u,v)=>{
+    let a=th+v*PI/count*(.44+.98*sin(u*PI*.69)**.63)+.16*u*(i%2?1:-1);
+    let rad=mix(inner,outer*edge,u**.81)*(1.-.14*abs(v)**2);
+    let z=z0+(z1-z0)*sin(u*PI*.63)+.13*u*abs(v)**2-.18*u**4+(curl+.03*sin(v*7+j))*u**3;
+    return [rad*cos(a),rad*sin(a),z];
+   };
+   function vertex(u,v){
+    const p=petal(u,v),du=sub(petal(min(1,u+.003),v),petal(max(0,u-.003),v)),dv=sub(petal(u,min(1,v+.003)),petal(u,max(-1,v-.003)));
+    let n=norm(cross(du,dv));if(n[2]<0)n=mul(n,-1);
+    const white=dot(col,[.333,.333,.334])>.65;
+    const edgeColor=white?color('#fff4df'):lerp(col,color('#ff5d72'),.43);
+    let cv=tint(col,shade*(.52+.47*u+.12*(v+1)/2));
+    cv=lerp(cv,edgeColor,.38*(u**3)+.13*(abs(v)**4)*u);
+    return [...mul(orient(p,b),r),...orient(n,b),...cv];
+   }
+   const nu=12,nv=10,V=[];
+   for(let a=0;a<=nu;a++)for(let v=0;v<=nv;v++)V.push(vertex(a/nu,-1+2*v/nv));
+   const at=(a,v)=>V[a*(nv+1)+v];
+   for(let a=0;a<nu;a++)for(let v=0;v<nv;v++)mesh.push(...at(a,v),...at(a+1,v),...at(a+1,v+1),...at(a,v),...at(a+1,v+1),...at(a,v+1))
+  }
+ }
+ return surfaceGpu(mesh)
+}
+
 function rose(g,o,axis,r,base,quality=1,birth=-1){
  const bs=basis(axis),rot=range(0,TAU);
  const stages=[[4,.045,.29,.77,.99],[5,.13,.48,.54,.91],[7,.25,.69,.31,.77],[8,.34,.91,.12,.59],[10,.4,1.03,.025,.38]];
@@ -233,8 +280,8 @@ const arrangement=[
 const roses3=[];
 for(let i=0;i<arrangement.length;i++){
  let [x,y,z,r,k]=arrangement[i],pos=[x,y,z],ax=norm([x*.24,y*.14,.92+z*.38]),g=new Cloud(),col=k===7?pick([C.ivory,color('#fff1db'),color('#fbe6d7')]):pick([C.ruby,C.red,color('#d92244'),color('#b90f31')]);
- rose(g,[0,0,0],ax,r,col,5.3);
- roses3.push({g:g.gpu(),p:pos,delay:.72+range(0,.55)+(1.5-y)*.43});
+ rose(g,[0,0,0],ax,r,col,2.1);
+ roses3.push({mesh:roseSurface(ax,r,col),g:g.gpu(),p:pos,delay:.72+range(0,.55)+(1.5-y)*.43});
  tube(stems,t=>bez([.02,-2.53,0],[x*.27,-1.5,z*.25],[x*.8,y-.7,z*.8],pos,t),.025,C.emerald,380,.039,1,.12)
 }
 for(let i=0;i<83;i++){
@@ -331,16 +378,16 @@ function drawTree(age,yaw,alpha=1,omit=-1){
 function drawSky(yaw=0){gl.depthMask(false);draw(stars,model([0,0,0],yaw*.06),1,20,.85);gl.depthMask(true)}
 function treeView(age){
  spin=(reduce?0:.37*sin(time*.39))+drag;
- let d=distance(9.15,6.14),eye=[0,.46,d];camera(eye,[0,.28,0]);drawSky(spin);drawTree(age,spin);
+ let d=distance(10.4,6.3),eye=[0,.46,d];camera(eye,[0,.28,0]);drawSky(spin);drawTree(age,spin);
  for(let i=0;i<6;i++){
   let p=heartOnTree(i,spin);
-  if(age>4.95+i*.22&&p[2]>-.25)target(i,p,cv.height/height*0+height/d*.8);
+  if(age>4.95+i*.22&&p[2]>-.25)target(i,p,height/d*.97);
   else{targets[i].hidden=true;targets[i].disabled=true}
  }
  show(cue,age>6.35&&!targets[3].disabled)
 }
 function heartView(age){
- const f=ease(age/1.72),d=distance(9.15,6.14),dst=distance(4.7,3.2);
+ const f=ease(age/1.72),d=distance(10.4,6.3),dst=distance(4.7,3.2);
  if(f<1){
   camera(lerp([0,.46,d],[selectedPos[0],selectedPos[1]+.6,selectedPos[2]+dst],f),lerp([0,.28,0],add(selectedPos,[0,.36,0]),f));drawSky();
   gl.depthMask(false);drawTree(9,holdYaw,1-f,selection);gl.depthMask(true);
@@ -371,7 +418,7 @@ function bouquetView(age){
  draw(stemGpu,m,1,age);draw(wrapGpu,m,1,age);draw(leavesGpu,m,1,age);draw(bowGpu,m,1,age);
  for(let f of roses3){
   let q=out((age-f.delay)/1.87);if(q<.01)continue;let p=ry(f.p,yaw),s=.12+.88*q;
-  draw(f.g,model(p,yaw,s),s,10,q)
+  let fm=model(p,yaw,s);drawSurface(f.mesh,fm,q);gl.depthMask(false);draw(f.g,fm,s,10,q*.28);gl.depthMask(true)
  }
  if(age>4.8){
   let p=screen(ry([0,-2.26,.74],yaw));note.style.top=max(height*.5,min(height*.78,p[1]))+'px';
