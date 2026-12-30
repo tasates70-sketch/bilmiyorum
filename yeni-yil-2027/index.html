@@ -22,7 +22,7 @@ button:focus-visible{outline:1px solid #ffdda5;outline-offset:4px;border-radius:
 #hint,#replay{top:min(91.5%,calc(100% - env(safe-area-inset-bottom) - 29px));display:flex;align-items:center;justify-content:center;gap:10px;min-height:46px;padding:0 13px;font-size:clamp(17px,min(5vw,2.65vh),25px);font-style:italic;opacity:0}
 #hint svg{color:#ff789b;animation:beat 1.5s infinite;filter:drop-shadow(0 0 6px #ff3266)}
 #replay{font:13px system-ui;letter-spacing:.08em;color:#f2cbac}
-#note{width:98%;top:max(14%,calc(env(safe-area-inset-top) + 49px));margin:0;opacity:0;pointer-events:none;font:italic clamp(17px,min(6.25vw,4.35vh),48px)/1.24 Georgia,serif;letter-spacing:-.025em;transition:opacity 1.6s,filter 1.5s;filter:blur(6px);text-shadow:0 0 22px #ff819466,0 2px 5px #270312}
+#note{width:98%;top:max(14%,calc(44% - 51vw),calc(env(safe-area-inset-top) + 49px));margin:0;opacity:0;pointer-events:none;font:italic clamp(17px,min(6.25vw,4.35vh),48px)/1.24 Georgia,serif;letter-spacing:-.025em;transition:opacity 1.6s,filter 1.5s;filter:blur(6px);text-shadow:0 0 22px #ff819466,0 2px 5px #270312}
 #note em{color:#ffceab}
 #replay:disabled,#hint:disabled{pointer-events:none}
 @keyframes beat{0%,40%,100%{transform:scale(1)}12%,27%{transform:scale(1.2)}19%{transform:scale(1.04)}}
@@ -58,7 +58,7 @@ function sparkle(c,x,y,r,col){
 const glows=['#ffcc64','#60eaff','#ff4480','#ad8aff','#ffffff','#45ffbc'].map(k=>{let c=layer(80,80);light(c,40,40,40,k+'ed',.36);dot(c,40,40,5,k);dot(c,40,40,2.7,'#fff9ed');return c.canvas});
 const flurry=list(360,()=>[rand(),rand(),range(.12,1),rand()*T]);
 function resize(){
- W=innerWidth;H=innerHeight;X=W/2;Y=H*.475;S=min(W/890,H/1190);dpr=min(devicePixelRatio||1,2,sqrt(4200000/W/H));
+ W=innerWidth;H=innerHeight;X=W/2;Y=H*.475;S=min(W/856,H/1210);dpr=min(devicePixelRatio||1,2,sqrt(4200000/W/H));
  cv.width=W*dpr;cv.height=H*dpr;
  let c=layer(cv.width,cv.height);back=c.canvas;c.scale(dpr,dpr);c.fillStyle='#020414';c.fillRect(0,0,W,H);
  light(c,X,Y,800*S,'#15396bba');light(c,X-200*S,Y+190*S,490*S,'#02518c55');
@@ -81,7 +81,7 @@ function sky(f){
 }
 const hearts=[[-47,-172],[106,-64],[-140,41],[6,117],[211,194],[-216,239]];
 const baubles=list(64,(_,)=>{let h=range(.15,1),a=range(-1.4,1.4);return [sin(a)*(h*360),-354+h*682,range(6,16),pick([0,1,2,3,5]),a]});
-const pine=list(11600,i=>{
+const pine=list(14200,i=>{
  let branch=i%201, row=branch%12,h=(row+1)/12,u=rand()**.66;
  let angle=branch*2.39996+range(-.15,.15)*(1.6-u),r=(.12+.88*u)*(35+325*h)*(.95+.08*sin(branch*97));
  let y=-379+h*655+(u**1.6-.54)*82+range(-21,20)*(1.36-u);
@@ -103,7 +103,8 @@ function tree(a,zoom){
  c.save();c.globalAlpha=1-zoom;
  c.save();c.translate(0,375);c.scale(1,.158);light(c,0,0,485,'#64caffaa');c.restore();
  for(let i=0;i<560;i++){let k=i*2.4+t*.23,r=130+270*(sin(i*64)*.5+.5);dot(c,r*cos(k),364+sin(k)*r*.128,1+sin(i*43)*.8,'#cdf4ffaf')}
- c.fillStyle='#996046';c.fillRect(-27,284,54,80);
+ c.fillStyle=gradient(c.createLinearGradient(-28,0,27,0),['#321a22','#eeb96a','#9c6235','#3c1b28']);c.fillRect(-27,284,54,80);
+ for(let i=0;i<180;i++)dot(c,(i*73%54)-27,292+(i*17%73),1.4,'#ffe6acaa');
  for(let [r,y,angle,b,u,j] of pine){
   if(y<front-40)continue;
   let q=clamp((y-front+40)/95),ang=angle+rot+(1-q)*1.65,z=cos(ang),x=(r+155*(1-q))*sin(ang),yy=y+z*r*.155+(1-q)*44;
@@ -170,9 +171,10 @@ function makeHeart(){
    fl(x,y,range(w<14?3:7,w<14?9:22),pick(k),1-.52*abs(d))
   }
  }
+ vine([10,-84,12,-144,14,-270,3,-297],62,[0,0,1,3],680);
  vine([-135,-60,-252,-244,-94,-286,-32,-311],42,[3,3,6,4],390);
  vine([-94,-86,-87,-191,-103,-261,-67,-309],42,[0,0,1,2],330);
- vine([42,-68,105,-168,223,-301,25,-305],53,[3,3,3,6],480);
+ vine([28,-68,84,-168,194,-301,25,-305],48,[3,3,3,6],480);
  for(let i=0;i<3800;i++){
   let x=range(-294,290),y=range(-171,334);if(!c.isPointInPath(path,x*2+720,y*2+720))continue;
   let k=pick([0,0,0,0,1,2]),r=range(8,26);
@@ -197,6 +199,10 @@ function makeHeart(){
  return c.canvas
 }
 const heartArt=makeHeart();
+const roseTint=layer(1440,1620);
+roseTint.drawImage(heartArt,0,0);roseTint.globalCompositeOperation='source-atop';
+roseTint.fillStyle=gradient(roseTint.createLinearGradient(0,158,0,1170),['#2c116826','#9300343d','#d800105c','#93001d60']);
+roseTint.fillRect(0,0,1440,1620);
 function pulse(t){let u=t%1.03;return exp(-((u-.18)**2)/.0024)+.62*exp(-((u-.38)**2)/.004)}
 function pendant(i,a){
  let [x,y]=hearts[i],q=out((a-.8-(5-i)*.38)/.53);if(!q)return;
@@ -210,7 +216,7 @@ function pendant(i,a){
 }
 function bigHeart(z,flight){
  let [x,y]=hearts[choice],c=ctx,b=pulse(t),size=(.147+.89*z)*(1+b*.105);
- c.save();c.translate(x*(1-z),y*(1-z)+z*(54+7*sin(t*1.7)));c.scale(size,size);c.rotate(z*(.04*sin(t*1.2)+drift*.11));
+ c.save();c.translate(x*(1-z),y*(1-z)+z*(54+7*sin(t*1.7)));c.scale(size*1.06,size*1.06);c.rotate(z*(.04*sin(t*1.2)+drift*.11));
  light(c,0,0,452,'#fc003659');
  if(z>.7){
   c.save();c.globalAlpha=(z-.7)/.3;c.globalCompositeOperation='lighter';
@@ -221,7 +227,7 @@ function bigHeart(z,flight){
    stamp(c,glows[i%5?1:4],xx+dx,yy-h,12+10*sin(i+t*3))
   }c.restore()
  }
- stamp(c,heartArt,0,45,720,810);
+ stamp(c,roseTint.canvas,0,45,720,810);
  if(z>.65){for(let i=0;i<40;i++){let a=i*7.21,r=205+95*sin(i*13+t*.44);sparkle(c,r*cos(a),r*sin(a),max(0,sin(i*91+t*2))*10,'#ffc4ac')}}
  c.restore()
 }
@@ -230,7 +236,7 @@ function tunnel(q){
  light(c,0,0,730,'#b700335e');
  for(let i=0;i<385;i++){
   let p=(i*.61803+q*1.25)%1,z=1/(1.09-p),a=i*2.4+q*1.25,r=(38+89*(1+sin(i*47)))*z;
-  c.globalAlpha=ease(p*5)*(1-ease((p-.85)*7));
+  c.globalAlpha=ease((q-.14)*5)*(1-ease((q-.7)/.3))*ease(p*5)*(1-ease((p-.85)*7));
   let x=r*cos(a),y=r*sin(a);
   if(i%3)stamp(c,blooms[pickStable(i)],x,y,z*(16+14*sin(i*71)));
   else {c.beginPath();c.moveTo(x,y);c.lineTo(x*(1+p*.18),y*(1+p*.18));c.lineWidth=z*.9;c.strokeStyle=i%2?'#ff8b97':'#ffce89';c.stroke()}
@@ -297,8 +303,8 @@ function bow(c){
 function bouquet(a){
  let c=ctx,show=out(a/1.05);
  if(!show)return;
- c.save();c.translate(0,100+95*(1-show)+sin(t*1.42)*6);
- let size=min(W/927,H/1450)/S*show;c.scale(size,size);c.rotate(.035*sin(t*.86)+.055*drift);
+ c.save();c.translate(0,78+95*(1-show)+sin(t*1.42)*6);
+ let size=min(W/856,H/1505)/S*show;c.scale(size,size*(1+.13*clamp(H/W-1.32)));c.rotate(.035*sin(t*.86)+.055*drift);
  light(c,0,-65,510,'#fb47624f');stamp(c,paper,0,50,900,900);
  for(let {x,y,r,k,phase,start} of heads){
   let q=out((a-start)/1.1);if(!q)continue;
